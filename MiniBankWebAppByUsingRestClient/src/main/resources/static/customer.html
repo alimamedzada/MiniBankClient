@@ -8,6 +8,7 @@
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
         <link rel="icon" type="image/x-icon" href="favicon.ico">
         <link rel="stylesheet" type="text/css" href="assets/css/customer.css">
+        <script src="assets/js/toast.js"></script>
     </head>
     <body class="bg-light">
 
@@ -115,12 +116,18 @@
                             }
                             const resData = await response.json();
                             if (response.ok) {
-                                alert(resData.successMessage || "Money successfully sent!");
+                                flashToast(resData.successMessage || "Money successfully sent!", "success", "Transfer Completed");
                                 location.reload();
                             } else {
-                                alert(resData.errorMessage || "Transfer processing error!");
+                                const details = resData.fieldErrors
+                                        ? "\n" + Object.values(resData.fieldErrors).join("\n")
+                                        : "";
+                                showError((resData.errorMessage || "Transfer processing error!") + details, { title: "Transfer Failed" });
                             }
-                        }).catch(err => console.error("Quick transfer error:", err));
+                        }).catch(err => {
+                            console.error("Quick transfer error:", err);
+                            showError("Unable to connect to the server. Please try again.", { title: "Connection Error" });
+                        });
             }
 
             function includeNavbar() {

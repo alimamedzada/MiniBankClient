@@ -7,6 +7,7 @@
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
         <link rel="icon" type="image/x-icon" href="favicon.ico">
         <title>Register Page</title>
+        <script src="assets/js/toast.js"></script>
     </head>
     <body>
         <div class="container vh-100 d-flex justify-content-center align-items-center">
@@ -68,16 +69,19 @@
                         .then(async response => {
                             const resDto = await response.json();
                             if (response.ok) {
-                                alert(resDto.successMessage || "Registration successful!");
+                                flashToast(resDto.successMessage || "Registration successful! Please sign in.", "success", "Account Created");
                                 window.location.href = "login.html";
                             } else {
                                 const details = resDto.fieldErrors
                                         ? "\n" + Object.values(resDto.fieldErrors).join("\n")
                                         : "";
-                                alert((resDto.errorMessage || "Registration failed!") + details);
+                                showError((resDto.errorMessage || "Registration failed!") + details, { title: "Registration Failed", duration: 5500 });
                             }
                         })
-                        .catch(error => console.error("Registration error:", error));
+                        .catch(error => {
+                            console.error("Registration error:", error);
+                            showError("Unable to connect to the server. Please try again.", { title: "Connection Error" });
+                        });
             });
         </script>
     </body>
