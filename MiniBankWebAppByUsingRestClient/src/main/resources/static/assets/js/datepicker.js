@@ -25,15 +25,15 @@
                 background-color: #fff !important;
             }
             .mb-dp-popup {
-                position: absolute;
-                top: calc(100% + 6px);
+                position: fixed;
+                top: 0;
                 left: 0;
-                z-index: 1080;
+                z-index: 9990;
                 width: 288px;
                 background: #ffffff;
                 border: 1px solid rgba(15, 23, 42, 0.12);
                 border-radius: 12px;
-                box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+                box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
                 padding: 12px;
                 display: none;
                 user-select: none;
@@ -180,7 +180,7 @@
         displayInput.type = "text";
         displayInput.readOnly = true;
         displayInput.className = "form-control border-2 mb-dp-display";
-        displayInput.placeholder = "Select date (English)...";
+        displayInput.placeholder = "Select date...";
         displayInput.setAttribute("aria-label", "Filter by date");
 
         const iconBtn = document.createElement("button");
@@ -265,12 +265,24 @@
 
         footer.append(clearBtn, todayBtn);
         popup.append(header, weekdayGrid, daysGrid, footer);
-        container.append(hiddenInput, inputGroup, popup);
+        container.append(hiddenInput, inputGroup);
+        document.body.appendChild(popup);
 
         const today = new Date();
         let viewYear = today.getFullYear();
         let viewMonth = today.getMonth();
         let selectedIso = "";
+
+        function positionPopup() {
+            const rect = inputGroup.getBoundingClientRect();
+            const popupWidth = 288;
+            const left = Math.min(
+                Math.max(8, rect.left),
+                window.innerWidth - popupWidth - 8
+            );
+            popup.style.top = `${rect.bottom + 6}px`;
+            popup.style.left = `${left}px`;
+        }
 
         function renderDays() {
             monthSelect.value = String(viewMonth);
@@ -310,18 +322,33 @@
             }
         }
 
-        function togglePopup() {
+        function togglePopup(event) {
+            event.stopPropagation();
             const isOpen = popup.classList.contains("open");
             if (!isOpen) {
                 renderDays();
+                positionPopup();
                 popup.classList.add("open");
             } else {
                 popup.classList.remove("open");
             }
         }
 
+        popup.addEventListener("click", (event) => event.stopPropagation());
         displayInput.addEventListener("click", togglePopup);
         iconBtn.addEventListener("click", togglePopup);
+
+        window.addEventListener("scroll", () => {
+            if (popup.classList.contains("open")) {
+                positionPopup();
+            }
+        }, true);
+
+        window.addEventListener("resize", () => {
+            if (popup.classList.contains("open")) {
+                positionPopup();
+            }
+        });
 
         prevBtn.addEventListener("click", () => {
             viewMonth--;
@@ -368,7 +395,7 @@
         });
 
         document.addEventListener("click", (event) => {
-            if (!container.contains(event.target)) {
+            if (!container.contains(event.target) && !popup.contains(event.target)) {
                 popup.classList.remove("open");
             }
         });
