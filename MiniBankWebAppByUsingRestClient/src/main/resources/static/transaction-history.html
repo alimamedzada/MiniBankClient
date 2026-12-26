@@ -8,6 +8,8 @@
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
         <link rel="icon" type="image/x-icon" href="favicon.ico">
         <link rel="stylesheet" type="text/css" href="assets/css/customer.css">
+        <script src="assets/js/toast.js"></script>
+        <script src="assets/js/datepicker.js"></script>
         <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     </head>
     <body class="bg-light">
@@ -20,7 +22,7 @@
                     <p class="text-muted">Track all your financial activities in one place.</p>
                 </div>
                 <div class="col-md-6 text-md-end">
-                    <button class="btn btn-outline-primary shadow-sm me-2">
+                    <button type="button" id="exportPdfBtn" class="btn btn-outline-primary shadow-sm me-2" onclick="exportPdf()">
                         <i class="bi bi-download me-1"></i> Export PDF
                     </button>
                     <button class="btn btn-primary shadow-sm" onclick="window.location.href = 'money-transfer.html'">
@@ -45,7 +47,7 @@
                             </select>
                         </div>
                         <div class="col-md-3">
-                            <input type="date" name="date" class="form-control border-2">                
+                            <div id="dateFilterPicker"></div>
                         </div>
                         <div class="col-md-2">
                             <button type="submit" class="btn btn-dark w-100 fw-bold">Filter</button>
@@ -81,6 +83,7 @@
                     return;
                 }
                 includeNavbar();
+                initEnglishDatePicker("dateFilterPicker", "date");
                 filterTransactions();
             });
             function includeNavbar() {
@@ -91,24 +94,100 @@
                         })
                         .catch(err => console.error("Navbar can't included!", err));
             }
-            function filterTransactions(event) {
-                const token = localStorage.getItem("MBtoken");
-                if (event) {
-                    event.preventDefault();
-                }
+            function buildFilterParams() {
                 const keyword = document.querySelector(`input[name="toAccount"]`).value;
                 const type = document.querySelector(`select[name="type"]`).value;
                 const date = document.querySelector(`input[name="date"]`).value;
                 const params = new URLSearchParams();
                 if (keyword && keyword.trim() !== "") {
-                    params.append("keyword", keyword);
+                    params.append("keyword", keyword.trim());
                 }
                 if (type && type.trim() !== "ALL") {
-                    params.append("type", type);
+                    params.append("type", type.trim());
                 }
-                if (date) {
-                    params.append("date", date);
+                if (date && date.trim() !== "") {
+                    params.append("date", date.trim());
                 }
+                return params;
+            }
+
+            async function exportPdf() {
+                const token = localStorage.getItem("MBtoken");
+                const btn = document.getElementById("exportPdfBtn");
+                btn.disabled = true;
+                btn.replaceChildren();
+                const spinner = document.createElement("span");
+                spinner.className = "spinner-border spinner-border-sm me-1";
+                spinner.setAttribute("role", "status");
+                btn.append(spinner, document.createTextNode(" Exporting..."));
+
+                try {
+                    const params = buildFilterParams();
+                    const query = params.toString();
+                    const apiUrl = query
+                            ? `http://localhost:8080/minibankrest/transaction-history/export/pdf?${query}`
+                            : "http://localhost:8080/minibankrest/transaction-history/export/pdf";
+
+                    const response = await fetch(apiUrl, {
+                        method: "GET",
+                        headers: {
+                            "Authorization": "Bearer " + token
+                        }
+                    });
+
+                    if (response.status === 401 || response.status === 403) {
+                        localStorage.removeItem("MBtoken");
+                        window.location.href = "index.html";
+                        return;
+                    }
+
+                    if (!response.ok) {
+                        let errorMessage = "Failed to export PDF statement.";
+                        try {
+                            const errJson = await response.json();
+                            if (errJson && errJson.errorMessage) {
+                                errorMessage = errJson.errorMessage;
+                            }
+                        } catch (e) {
+                            // Keep fallback error message
+                        }
+                        showError(errorMessage, { title: "Export Failed" });
+                        return;
+                    }
+
+                    const blob = await response.blob();
+                    const disposition = response.headers.get("Content-Disposition") || "";
+                    const match = disposition.match(/filename="?([^"]+)"?/i);
+                    const filename = match ? match[1] : "minibank-statement.pdf";
+
+                    const blobUrl = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.href = blobUrl;
+                    link.download = filename;
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    URL.revokeObjectURL(blobUrl);
+
+                    showSuccess("Transaction statement PDF downloaded.", { title: "Export Complete" });
+                } catch (err) {
+                    console.error("PDF Export Error:", err);
+                    showError("Unable to export PDF. Please check your connection.", { title: "Connection Error" });
+                } finally {
+                    btn.disabled = false;
+                    btn.replaceChildren();
+                    const icon = document.createElement("i");
+                    icon.className = "bi bi-download me-1";
+                    btn.append(icon, document.createTextNode(" Export PDF"));
+                }
+            }
+
+            function filterTransactions(event) {
+                const token = localStorage.getItem("MBtoken");
+                if (event) {
+                    event.preventDefault();
+                }
+                const params = buildFilterParams();
                 const apiUrl = `http://localhost:8080/minibankrest/transaction-history?${params.toString()}`;
                 fetch(apiUrl, {
                     method: "GET",
