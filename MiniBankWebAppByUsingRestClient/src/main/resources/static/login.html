@@ -16,7 +16,7 @@
                     <form onsubmit="event.preventDefault(); login();">  
                         <div class="form-group">
                             <label class="form-label" for="username">Username</label>
-                            <input type="text" class="form-control" id="username" name="username" placeholder="Enter username" autocomplete="current-password" required/>
+                            <input type="text" class="form-control" id="username" name="username" placeholder="Enter username" autocomplete="username" required/>
                         </div>
                         <div class="form-group">
                             <label class="form-label" for="password">Password</label>
@@ -53,23 +53,22 @@
                             password: passwordInput
                         })
                     });
+
                     const data = await response.json();
-                    console.log("data.obj=  " + data.obj);
+
                     if (response.ok) {
                         const token = data.obj;
-
                         localStorage.setItem("MBtoken", token);
-
                         window.location.href = "customer.html";
                     } else {
-                        alert("Invalid username or password!");
-                        console.error("Backend Hatası:", responseData);
+                        alert(data.errorMessage || "Invalid username or password!");
                     }
                 } catch (err) {
-                    console.error("Error at request: ", err);
-                    alert("Unreachable server!");
+                    console.error("Login request failed:", err);
+                    alert("Unable to connect to the server!");
                 }
             }
+
             function loginWithGoogle() {
                 window.location.href = "http://localhost:8080/minibankrest/oauth2/authorization/google";
             }

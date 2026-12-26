@@ -46,7 +46,7 @@
                     <div class="card border-0 shadow-sm bg-primary text-info mb-4">
                         <div class="card-body p-4">
                             <h5 class="fw-bold text-white"><i class="bi bi-shield-fill-check"></i> Secure Transfer</h5>                        
-                            <p class="small mb-0 opacity-75 text-white">Your transfers are encrypted. Pletext-ase double-check the IBAN number before confirming the transaction.</p>
+                            <p class="small mb-0 opacity-75 text-white">Your transfers are encrypted. Please double-check the IBAN number before confirming the transaction.</p>
                         </div>
                     </div>
 
@@ -99,21 +99,37 @@
                             }
                             return response.json();
                         }).then(data => {
-                    const transaction = data.obj.TransactionList;
-                    const recipientDiv = document.getElementById("recipient");
-                    recipientDiv.innerHTML = "";
-                    transaction.forEach(t => {
-                        const div = document.createElement("div");
-                        div.className = "list-group list-group-flush";
-                        div.innerHTML = `<div  class="list-group-item list-group-item-action border-0 px-4 py-3 d-flex align-items-center">
-                    <div class="rounded-circle bg-light p-2 me-3 text-primary fw-bold">${t.recipientName[0]}${t.recipientSurname[0]}</div>
-                    <div>
-                                    <div class="fw-bold small">${t.recipientName} ${t.recipientSurname}</div>
-                                    </div>
-                    </div>`;
-                        recipientDiv.appendChild(div);
+                    if (!data || !data.obj) {
+                        return;
                     }
-                    );
+                    const transaction = data.obj.TransactionList || [];
+                    const recipientDiv = document.getElementById("recipient");
+                    recipientDiv.replaceChildren();
+                    transaction.forEach(t => {
+                        const firstName = t.recipientName || "";
+                        const lastName = t.recipientSurname || "";
+                        const initials = ((firstName[0] || "") + (lastName[0] || "")).trim() || "?";
+
+                        const wrapper = document.createElement("div");
+                        wrapper.className = "list-group list-group-flush";
+
+                        const item = document.createElement("div");
+                        item.className = "list-group-item list-group-item-action border-0 px-4 py-3 d-flex align-items-center";
+
+                        const avatar = document.createElement("div");
+                        avatar.className = "rounded-circle bg-light p-2 me-3 text-primary fw-bold";
+                        avatar.textContent = initials;
+
+                        const nameWrap = document.createElement("div");
+                        const nameDiv = document.createElement("div");
+                        nameDiv.className = "fw-bold small";
+                        nameDiv.textContent = `${firstName} ${lastName}`.trim() || (t.toIban || "Unknown");
+                        nameWrap.appendChild(nameDiv);
+
+                        item.append(avatar, nameWrap);
+                        wrapper.appendChild(item);
+                        recipientDiv.appendChild(wrapper);
+                    });
                 }).catch(err => console.error("error", err));
             }
 
@@ -138,20 +154,21 @@
                         "Authorization": "Bearer " + token},
                     body: JSON.stringify(transferData)
                 })
-                        .then(response =>
+                        .then(async response =>
                         {
                             if (response.status === 401 || response.status === 403) {
                                 localStorage.removeItem("MBtoken");
                                 window.location.href = "index.html";
                                 return;
                             }
+                            const resData = await response.json();
                             if (response.ok) {
-                                alert("Transfer successfully completed!");
+                                alert(resData.successMessage || "Transfer successfully completed!");
                                 window.location.href = "accounts.html";
                             } else {
-                                alert("Error transfer process!");
+                                alert(resData.errorMessage || "Error transfer process!");
                             }
-                        }).catch(err => console.log("error", err));
+                        }).catch(err => console.error("Transfer error:", err));
             }
 
             function getAccounts() {
@@ -174,26 +191,60 @@
                             return response.json();
                         })
                         .then(data => {
-                            const accounts = data.obj.accounts;
+                            if (!data || !data.obj) {
+                                return;
+                            }
+                            const accounts = data.obj.accounts || [];
                             const container = document.getElementById("fromAccount");
-                            container.innerHTML = "";
-                            let selectAccount = `
-                <div class="col-md-6 mb-4">
-                    <label class="form-label fw-semibold">From Account</label>
-                    <select class="form-select form-select-lg border-2" name="fromAccountId" id="accountSelect" required>
-                        <option value="" selected disabled>Select an account</option>
-            `;
+                            container.replaceChildren();
+
+                            const accountCol = document.createElement("div");
+                            accountCol.className = "col-md-6 mb-4";
+                            const accountLabel = document.createElement("label");
+                            accountLabel.className = "form-label fw-semibold";
+                            accountLabel.textContent = "From Account";
+                            const selectEl = document.createElement("select");
+                            selectEl.className = "form-select form-select-lg border-2";
+                            selectEl.name = "fromAccountId";
+                            selectEl.id = "accountSelect";
+                            selectEl.required = true;
+
+                            const defaultOpt = document.createElement("option");
+                            defaultOpt.value = "";
+                            defaultOpt.selected = true;
+                            defaultOpt.disabled = true;
+                            defaultOpt.textContent = "Select an account";
+                            selectEl.appendChild(defaultOpt);
+
                             accounts.forEach(acc => {
-                                selectAccount += `<option value="${acc.id}">${acc.accountType} - ${acc.balance}` + ` ₼`;
+                                const opt = document.createElement("option");
+                                opt.value = acc.id;
+                                opt.textContent = `${acc.accountType} - ${acc.balance} ₼`;
+                                selectEl.appendChild(opt);
                             });
-                            selectAccount += `</select></div> <div class="col-md-6 mb-4">
-                                        <label class="form-label fw-semibold">Amount</label>
-                                        <div class="input-group input-group-lg">
-                                            <input type="number" step="0.01" class="form-control border-2" placeholder="0.00" name="amount" required>
-                                            <span class="input-group-text bg-light border-2">₼</span>
-                                        </div>
-                                    </div>`;
-                            container.innerHTML = selectAccount;
+                            accountCol.append(accountLabel, selectEl);
+
+                            const amountCol = document.createElement("div");
+                            amountCol.className = "col-md-6 mb-4";
+                            const amountLabel = document.createElement("label");
+                            amountLabel.className = "form-label fw-semibold";
+                            amountLabel.textContent = "Amount";
+                            const inputGroup = document.createElement("div");
+                            inputGroup.className = "input-group input-group-lg";
+                            const amountInput = document.createElement("input");
+                            amountInput.type = "number";
+                            amountInput.step = "0.01";
+                            amountInput.className = "form-control border-2";
+                            amountInput.placeholder = "0.00";
+                            amountInput.name = "amount";
+                            amountInput.required = true;
+                            const currencySpan = document.createElement("span");
+                            currencySpan.className = "input-group-text bg-light border-2";
+                            currencySpan.textContent = "₼";
+                            inputGroup.append(amountInput, currencySpan);
+                            amountCol.append(amountLabel, inputGroup);
+
+                            container.append(accountCol, amountCol);
                         })
                         .catch(err => console.log("Error: " + err));
             }

@@ -27,7 +27,7 @@
                             <h3 class="card-title mt-2">My Accounts</h3>
                             <p class="card-text text-muted">View balances and details of all your accounts.</p>
                             <h2 class="fw-bold my-3 text-success" id="totalBalance">0.00 ₼</h2>
-                            <button class="btn btn-primary w-100">View Accounts</button>
+                            <a href="accounts.html" class="btn btn-primary w-100">View Accounts</a>
                         </div>
                     </div>
                 </div>
@@ -107,14 +107,20 @@
                     },
                     body: JSON.stringify(transferData)
                 })
-                        .then(response => {
+                        .then(async response => {
+                            if (response.status === 401 || response.status === 403) {
+                                localStorage.removeItem("MBtoken");
+                                window.location.href = "index.html";
+                                return;
+                            }
+                            const resData = await response.json();
                             if (response.ok) {
-                                alert("Money successfully sent!");
+                                alert(resData.successMessage || "Money successfully sent!");
                                 location.reload();
                             } else {
-                                alert("Transfer processing error!");
+                                alert(resData.errorMessage || "Transfer processing error!");
                             }
-                        }).catch(err => console.log("error", err));
+                        }).catch(err => console.error("Quick transfer error:", err));
             }
 
             function includeNavbar() {
@@ -148,21 +154,27 @@
                         })
 
                         .then(data => {
+                            if (!data || !data.obj) {
+                                return;
+                            }
                             const customerData = data.obj;
                             document.getElementById("customerName").innerText = customerData.customer.name;
-                            document.getElementById("totalBalance").innerText = customerData.totalBalance;
+                            document.getElementById("totalBalance").innerText = customerData.totalBalance + " ₼";
                             renderTransactions(customerData.transactions);
                         }).catch(error => {
-                    console.error("Veri çekilirken hata oluştu:", error);
+                    console.error("Error fetching customer data:", error);
                     document.getElementById('customerName').innerText = "Error!";
                 });
             }
 
             function renderTransactions(transactions) {
                 const listContainer = document.getElementById('transactionList');
-                listContainer.innerHTML = '';
+                listContainer.replaceChildren();
                 if (!transactions || transactions.length === 0) {
-                    listContainer.innerHTML = '<li class="list-group-item text-center border-0">No recent transactions.</li>';
+                    const emptyLi = document.createElement('li');
+                    emptyLi.className = 'list-group-item text-center border-0';
+                    emptyLi.textContent = 'No recent transactions.';
+                    listContainer.appendChild(emptyLi);
                     return;
                 }
 
@@ -172,29 +184,47 @@
                     const iconClass = isOutgoing ? 'bi-arrow-up-right text-danger' : 'bi-arrow-down-left text-success';
                     const amountColorClass = isOutgoing ? 'text-danger' : 'text-success';
                     const sign = isOutgoing ? '-' : '+';
-                    const dateStr = t.transactionDate ? t.transactionDate : '';
+
+                    const dateStr = t.formattedDate ? t.formattedDate : '';
                     const li = document.createElement('li');
                     li.className = "list-group-item d-flex justify-content-between align-items-center py-2 border-0 border-bottom";
-                    li.innerHTML = `
-                        <div class="d-flex align-items-center">
-                            <div class="icon-box me-2 ${iconBgClass}" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 50%;">
-                                <i class="bi ${iconClass}"></i>
-                            </div>
-                            <div>
-                                <div class="fw-bold text-dark" style="font-size: 0.85rem;">${t.description}</div>
-                                <small class="text-muted" style="font-size: 0.7rem;">${dateStr}</small>
-                            </div>
-                        </div>
-                        <div class="text-end">
-                            <span class="fw-bold ${amountColorClass}" style="font-size: 0.9rem;">
-                                ${sign}${t.amount} ₼
-                            </span>
-                            <br>
-                            <small class="text-uppercase text-muted" style="font-size: 0.6rem; letter-spacing: 0.5px;">
-                                ${t.transactionType}
-                            </small>
-                        </div>
-                    `;
+
+                    const leftDiv = document.createElement('div');
+                    leftDiv.className = "d-flex align-items-center";
+
+                    const iconBox = document.createElement('div');
+                    iconBox.className = `icon-box me-2 ${iconBgClass}`;
+                    iconBox.style.cssText = "width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 50%;";
+                    const icon = document.createElement('i');
+                    icon.className = `bi ${iconClass}`;
+                    iconBox.appendChild(icon);
+
+                    const infoDiv = document.createElement('div');
+                    const descDiv = document.createElement('div');
+                    descDiv.className = "fw-bold text-dark";
+                    descDiv.style.fontSize = "0.85rem";
+                    descDiv.textContent = t.description || '';
+                    const dateSmall = document.createElement('small');
+                    dateSmall.className = "text-muted";
+                    dateSmall.style.fontSize = "0.7rem";
+                    dateSmall.textContent = dateStr;
+                    infoDiv.append(descDiv, dateSmall);
+
+                    leftDiv.append(iconBox, infoDiv);
+
+                    const rightDiv = document.createElement('div');
+                    rightDiv.className = "text-end";
+                    const amountSpan = document.createElement('span');
+                    amountSpan.className = `fw-bold ${amountColorClass}`;
+                    amountSpan.style.fontSize = "0.9rem";
+                    amountSpan.textContent = `${sign}${t.amount} ₼`;
+                    const typeSmall = document.createElement('small');
+                    typeSmall.className = "text-uppercase text-muted d-block";
+                    typeSmall.style.cssText = "font-size: 0.6rem; letter-spacing: 0.5px;";
+                    typeSmall.textContent = t.transactionType || '';
+                    rightDiv.append(amountSpan, typeSmall);
+
+                    li.append(leftDiv, rightDiv);
                     listContainer.appendChild(li);
                 });
             }

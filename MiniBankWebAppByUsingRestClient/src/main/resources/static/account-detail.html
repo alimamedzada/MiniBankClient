@@ -16,7 +16,7 @@
         <div class="container mt-4 mb-5">
             <nav aria-label="breadcrumb" class="mb-4">
                 <ol class="breadcrumb">
-                    <li class="breadcrumb-item"><a href="/dashboard" class="text-decoration-none">My Accounts</a></li>
+                    <li class="breadcrumb-item"><a href="accounts.html" class="text-decoration-none">My Accounts</a></li>
                     <li class="breadcrumb-item active" aria-current="page">Account Details</li>
                 </ol>
             </nav>
@@ -118,13 +118,17 @@
                 }
                 const urlParam = new URLSearchParams(window.location.search);
                 const id = urlParam.get("id");
+                if (!id) {
+                    window.location.href = "accounts.html";
+                    return;
+                }
                 getAccountDetail(id);
                 includeNavbar();
-            }   );
+            });
             function handleTransfer(event) {
                 event.preventDefault();
                 const toIban = document.getElementById("toIban").value;
-                const amount = document.getElementById("amount").value;
+                const amount = Number(document.getElementById("amount").value);
                 const token = localStorage.getItem("MBtoken");
 
                 fetch("http://localhost:8080/minibankrest/quick-transfer-process", {
@@ -135,15 +139,24 @@
                     },
                     body: JSON.stringify({ toIban, amount })
                 })
-                    .then(response => response.json())
-                    .then(() => {
+                    .then(async response => {
+                        if (response.status === 401 || response.status === 403) {
+                            localStorage.removeItem("MBtoken");
+                            window.location.href = "login.html";
+                            return;
+                        }
+                        const resData = await response.json();
+                        if (!response.ok) {
+                            alert(resData.errorMessage || "Transfer failed!");
+                            return;
+                        }
                         bootstrap.Modal.getInstance(
                             document.getElementById("transferModal")
                         ).hide();
-                        alert("Transfer uğurlu oldu!");
+                        alert(resData.successMessage || "Transfer completed successfully!");
                         location.reload();
                     })
-                    .catch(err => alert("Xəta baş verdi: " + err));
+                    .catch(err => alert("Transfer failed: " + err.message));
             }
 
             function includeNavbar() {
@@ -176,13 +189,15 @@
                             return response.json();
                         })
                         .then(data => {
+                            if (!data || !data.obj) {
+                                return;
+                            }
                             const account = data.obj;
                             const username = account.customerUsername;
                             const balance = account.balance || 0;
                             const type = account.accountType;
                             const isChecking = type === "Checking";
 
-                            console.log("username: " + username);
                             const typeElem = document.getElementById("type");
                             typeElem.className = isChecking ? `badge bg-success-subtle text-success` : `badge bg-primary-subtle text-primary`;
                             typeElem.innerText = type;
@@ -192,7 +207,7 @@
                             document.getElementById("balance").innerText = balance + " ₼";
 
                             const cardHeader = document.getElementById("cardHeader");
-                            const cardHeaderColor = isChecking ? `card-header border-0 p-4 bg-success text-white bg-success` : `card-header border-0 p-4 text-white bg-primary`;
+                            const cardHeaderColor = isChecking ? `card-header border-0 p-4 bg-success text-white` : `card-header border-0 p-4 text-white bg-primary`;
                             cardHeader.className = cardHeaderColor;
                         })
                         .catch(err => console.error("Error", err));

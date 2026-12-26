@@ -127,9 +127,10 @@
                             }
                             return response.json();
                         }).then(data => {
-                    const filteredList = data.obj.filteredList;
+                    const filteredList = (data && data.obj && data.obj.filteredList) ? data.obj.filteredList : [];
                     const listTbody = document.getElementById("listTbody");
                     listTbody.innerHTML = "";
+
                     if (!filteredList || filteredList.length === 0) {
                         listTbody.innerHTML = `
                         <tr>
@@ -140,6 +141,7 @@
                         </tr>`;
                         return;
                     }
+
                     filteredList.forEach(t => {
                         const bodyTr = document.createElement("tr");
                         const isOutgoingArrow = t.transactionType === 'OUTGOING' ? 'bi-arrow-down-right text-danger'
@@ -150,32 +152,49 @@
                                 : 'bg-success-subtle text-success';
                         const isOutgoingPlus = t.transactionType === 'OUTGOING' ? 'bi bi-dash text-danger'
                                 : t.transactionType === 'INTERNAL' ? 'bi bi-dash text-primary fw-bold'
-                                : 'bi bi-plus"';
-                        bodyTr.innerHTML = `<td class="ps-4 text-muted small">
-                                        ${t.formattedDate}
-                                    </td>
-                                    <td>
-                                        <div class="d-flex align-items-center">
-                                            <div class="rounded-circle bg-light p-2 me-3">
-                                                <i class="bi ${isOutgoingArrow}"></i>
-                                            </div>
-                                            <div>
-                                                <span class="fw-bold d-block">${t.toIban}</span>
-                                                <span class="text-muted extra-small" style="font-size: 0.75rem;">Ref: #${t.id}</span>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <span class="text-dark">${t.description}</span>
-                                    </td>
-                                    <td>
-                                        <span class="badge ${isOutgoingText} rounded-pill px-3">
-                                            ${t.transactionType}
-                                        </span>
-                                    </td>
-                                    <td class="text-end pe-4 fw-bold fs-5 ${isOutgoingPlus}">
-                                        ${t.amount} ₼
-                                </td></tr>`;
+                                : 'bi bi-plus';
+
+                        const dateTd = document.createElement("td");
+                        dateTd.className = "ps-4 text-muted small";
+                        dateTd.textContent = t.formattedDate || "";
+
+                        const recipientTd = document.createElement("td");
+                        const recipientWrap = document.createElement("div");
+                        recipientWrap.className = "d-flex align-items-center";
+                        const arrowBox = document.createElement("div");
+                        arrowBox.className = "rounded-circle bg-light p-2 me-3";
+                        const arrowIcon = document.createElement("i");
+                        arrowIcon.className = `bi ${isOutgoingArrow}`;
+                        arrowBox.appendChild(arrowIcon);
+                        const ibanBox = document.createElement("div");
+                        const ibanSpan = document.createElement("span");
+                        ibanSpan.className = "fw-bold d-block";
+                        ibanSpan.textContent = t.toIban || "";
+                        const refSpan = document.createElement("span");
+                        refSpan.className = "text-muted extra-small";
+                        refSpan.style.fontSize = "0.75rem";
+                        refSpan.textContent = `Ref: #${t.id || ""}`;
+                        ibanBox.append(ibanSpan, refSpan);
+                        recipientWrap.append(arrowBox, ibanBox);
+                        recipientTd.appendChild(recipientWrap);
+
+                        const descTd = document.createElement("td");
+                        const descSpan = document.createElement("span");
+                        descSpan.className = "text-dark";
+                        descSpan.textContent = t.description || "";
+                        descTd.appendChild(descSpan);
+
+                        const typeTd = document.createElement("td");
+                        const typeBadge = document.createElement("span");
+                        typeBadge.className = `badge ${isOutgoingText} rounded-pill px-3`;
+                        typeBadge.textContent = t.transactionType || "";
+                        typeTd.appendChild(typeBadge);
+
+                        const amountTd = document.createElement("td");
+                        amountTd.className = `text-end pe-4 fw-bold fs-5 ${isOutgoingPlus}`;
+                        amountTd.textContent = `${t.amount} ₼`;
+
+                        bodyTr.append(dateTd, recipientTd, descTd, typeTd, amountTd);
                         listTbody.appendChild(bodyTr);
                     });
                 }).catch(err => console.error("Transaction History Error", err));

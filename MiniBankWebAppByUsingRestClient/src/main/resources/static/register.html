@@ -14,35 +14,35 @@
                 <form id="registerForm">
                     <div class="form-group">
                         <label class="form-label" for="name">Name</label>
-                        <input type="text" class="form-control" placeholder="Enter name" name="name"/>
+                        <input type="text" class="form-control" placeholder="Enter name" name="name" required/>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="surname">Surname</label>
-                        <input type="text" class="form-control" placeholder="Enter surname" name="surname" />
+                        <input type="text" class="form-control" placeholder="Enter surname" name="surname" required/>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="azeid">ID</label>
-                        <input type="text" class="form-control" placeholder="Enter Aze ID" name="azeid" />
+                        <input type="text" class="form-control" placeholder="Enter Aze ID" name="azeid" required/>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="age">Age</label>
-                        <input type="text" class="form-control" placeholder="Enter age" name="age" />
+                        <input type="number" class="form-control" placeholder="Enter age" name="age" min="18" required/>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="accountType">Account Type</label>
-                        <select class="form-select" name="accountType">
-                            <option name="account" value="CHECKING">Checking</option>  
-                            <option name="account" value="SAVINGS">Savings</option>
+                        <select class="form-select" name="accountType" required>
+                            <option value="CHECKING">Checking</option>
+                            <option value="SAVINGS">Savings</option>
                         </select>
                     </div>
                     <hr/>
                     <div class="form-group">
                         <label class="form-label" for="username">Username</label>
-                        <input type="text" class="form-control" placeholder="Enter username" name="username"  autocomplete="current-password"/>
+                        <input type="text" class="form-control" placeholder="Enter username" name="username" autocomplete="username" required/>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="password">Password</label>
-                        <input type="password" class="form-control" placeholder="Enter password" name="password" autocomplete="current-password" />
+                        <input type="password" class="form-control" placeholder="Enter password" name="password" autocomplete="new-password" minlength="6" required/>
                     </div>
                     <div class="mt-2">
                         <button type="submit" class="d-grid btn btn-primary">Register</button>
@@ -56,8 +56,7 @@
 
                 const formData = new FormData(event.target);
                 const data = Object.fromEntries(formData.entries());
-
-                console.log("Data: ", data);
+                data.age = Number(data.age);
 
                 fetch("http://localhost:8080/minibankrest/register", {
                     method: "POST",
@@ -66,17 +65,19 @@
                     },
                     body: JSON.stringify(data)
                 })
-                        .then(response => response.json())
-                        .then(resDto => {
-                            console.log(resDto);
-                            if (resDto) {
-                                alert(resDto.successMessage);
+                        .then(async response => {
+                            const resDto = await response.json();
+                            if (response.ok) {
+                                alert(resDto.successMessage || "Registration successful!");
                                 window.location.href = "login.html";
                             } else {
-                                alert("Error= " + resDto.errorMessage);
+                                const details = resDto.fieldErrors
+                                        ? "\n" + Object.values(resDto.fieldErrors).join("\n")
+                                        : "";
+                                alert((resDto.errorMessage || "Registration failed!") + details);
                             }
                         })
-                        .catch(error => console.error("Error: ", error));
+                        .catch(error => console.error("Registration error:", error));
             });
         </script>
     </body>

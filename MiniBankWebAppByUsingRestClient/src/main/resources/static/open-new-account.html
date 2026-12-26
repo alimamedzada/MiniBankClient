@@ -14,7 +14,7 @@
             <div class="row justify-content-center">
                 <div class="col-md-6">
                     <a href="accounts.html" class="btn btn-link text-decoration-none text-muted mb-3">
-                        <i class="bi bi-arrow-left"></i> Back to History
+                        <i class="bi bi-arrow-left"></i> Back to Accounts
                     </a>
 
                     <div class="card border-0 shadow-lg rounded-4">
@@ -38,7 +38,7 @@
 
                                         <div class="row g-2 justify-content-center">
                                             <div class="col-4">
-                                                <input type="radio" class="btn-check" name="account" id="CHECKING" value="CHECKING">
+                                                <input type="radio" class="btn-check" name="account" id="CHECKING" value="CHECKING" required>
                                                 <label class="btn btn-outline-success w-100 py-3" for="CHECKING">
                                                     <span class="d-block fw-bold">Checking</span>
                                                     <small>Standard</small>
@@ -102,6 +102,10 @@
                 event.preventDefault();
                 const apiUrl = "http://localhost:8080/minibankrest/create-new-account";
                 const selectedAccount = document.querySelector('input[name="account"]:checked')?.value;
+                if (!selectedAccount) {
+                    alert("Please select an account type!");
+                    return;
+                }
                 const initialBalance = document.getElementById("initialBalance");
                 const balanceToSend = initialBalance.value === "" ? 0 : Number(initialBalance.value);
                 const token = localStorage.getItem("MBtoken");
@@ -117,19 +121,20 @@
                     },
                     body: JSON.stringify(transferData)}
                 )
-                        .then(response => {
+                        .then(async response => {
                             if (response.status === 401 || response.status === 403) {
                                 localStorage.removeItem("MBtoken");
                                 window.location.href = "index.html";
                                 return;
                             }
+                            const resData = await response.json();
                             if (response.ok) {
-                                alert("New account successfully created!");
+                                alert(resData.successMessage || "New account successfully created!");
                                 window.location.href = "accounts.html";
                             } else {
-                                alert("Error creating account!");
+                                alert(resData.errorMessage || "Error creating account!");
                             }
-                        }).catch(err => console.log("error", err));
+                        }).catch(err => console.error("Account creation error:", err));
             }
 
         </script>

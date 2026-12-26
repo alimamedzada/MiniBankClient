@@ -63,7 +63,7 @@
                                         <td class="ps-4 text-muted">Mar 12, 2026</td>
                                         <td class="fw-semibold">Grocery Store - Bravo</td>
                                         <td><span class="badge bg-warning-subtle text-warning">Shopping</span></td>
-                                        <td class="text-end pe-4 text-danger fw-bold">- 45.20 ?</td>
+                                        <td class="text-end pe-4 text-danger fw-bold">- 45.20 ₼</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -115,33 +115,56 @@
                             return response.json();
                         })
                         .then(data => {
+                            if (!data || !data.obj) {
+                                return;
+                            }
                             const totalBalance = data.obj.totalBalance;
                             document.getElementById("totalBalance").innerText = totalBalance + " ₼";
                             const accountList = data.obj.accounts;
                             const container = document.getElementById("accountsContainer");
-                            container.innerHTML = "";
+                            container.replaceChildren();
                             accountList.forEach(acc => {
-                                const isChecking = acc.accountType.toUpperCase() === "CHECKING";
-                                const typeColor = isChecking ? `bg-success` : `bg-primary`;
+                                const isChecking = (acc.accountType || "").toUpperCase() === "CHECKING";
+                                const typeColor = isChecking ? "bg-success" : "bg-primary";
+
                                 const colCard = document.createElement("div");
                                 colCard.className = "col-md-4";
-                                colCard.innerHTML =
-                                        `<div class="card border-0 shadow-sm h-100 border-start border-4">
-                            <div class="card-body">
-                            <div class="d-flex justify-content-between">
-                            <h6 class="text-muted ">
-                                ${acc.accountType}
-                                    </h6>
-                                    <span class="bg-primary-subtle text-primary rounded-pill">Active</span>
-                                </div>
-                            <h3 class="mt-2 mb-3 fw-bold">${acc.balance}</h3>
-                <p class="card-text text-muted small ">Account No: ${acc.id}</p>
-            
-            <div class="d-grid mt-3 rounded-pill  ${typeColor}">
-                <a href="account-detail.html?id=${acc.id}" class="btn btn-sm text-white">Details</a>
-                    </div>
-                    </div>
-                            </div>`;
+
+                                const card = document.createElement("div");
+                                card.className = "card border-0 shadow-sm h-100 border-start border-4";
+
+                                const cardBody = document.createElement("div");
+                                cardBody.className = "card-body";
+
+                                const headerRow = document.createElement("div");
+                                headerRow.className = "d-flex justify-content-between";
+                                const typeHeading = document.createElement("h6");
+                                typeHeading.className = "text-muted";
+                                typeHeading.textContent = acc.accountType || "";
+                                const statusBadge = document.createElement("span");
+                                statusBadge.className = "bg-primary-subtle text-primary rounded-pill";
+                                statusBadge.textContent = "Active";
+                                headerRow.append(typeHeading, statusBadge);
+
+                                const balanceHeading = document.createElement("h3");
+                                balanceHeading.className = "mt-2 mb-3 fw-bold";
+                                balanceHeading.textContent = `${acc.balance}`;
+
+                                const accountNoP = document.createElement("p");
+                                accountNoP.className = "card-text text-muted small";
+                                accountNoP.textContent = `Account No: ${acc.id || ""}`;
+
+                                const btnWrap = document.createElement("div");
+                                btnWrap.className = `d-grid mt-3 rounded-pill ${typeColor}`;
+                                const detailsLink = document.createElement("a");
+                                detailsLink.href = `account-detail.html?id=${encodeURIComponent(acc.id || "")}`;
+                                detailsLink.className = "btn btn-sm text-white";
+                                detailsLink.textContent = "Details";
+                                btnWrap.appendChild(detailsLink);
+
+                                cardBody.append(headerRow, balanceHeading, accountNoP, btnWrap);
+                                card.appendChild(cardBody);
+                                colCard.appendChild(card);
                                 container.appendChild(colCard);
                             });
                         })
