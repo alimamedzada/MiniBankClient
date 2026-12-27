@@ -126,17 +126,45 @@
                 getAccountDetail(id);
                 includeNavbar();
             });
+            let modalTransferIdempotencyKey = null;
+
+            function generateIdempotencyKey() {
+                if (window.crypto && typeof window.crypto.randomUUID === "function") {
+                    return window.crypto.randomUUID();
+                }
+                return "mb-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+            }
+
+            document.addEventListener("DOMContentLoaded", function () {
+                const modalForm = document.querySelector('form[onsubmit="handleTransfer(event)"]');
+                if (modalForm) {
+                    modalForm.addEventListener("input", () => { modalTransferIdempotencyKey = null; });
+                }
+            });
+
             function handleTransfer(event) {
                 event.preventDefault();
+                const submitBtn = event.target.querySelector('button[type="submit"]');
+                if (submitBtn && submitBtn.disabled) {
+                    return;
+                }
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                }
+
                 const toIban = document.getElementById("toIban").value;
                 const amount = Number(document.getElementById("amount").value);
                 const token = localStorage.getItem("MBtoken");
+                if (!modalTransferIdempotencyKey) {
+                    modalTransferIdempotencyKey = generateIdempotencyKey();
+                }
 
                 fetch("http://localhost:8080/minibankrest/quick-transfer-process", {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
-                        "Authorization": "Bearer " + token
+                        "Authorization": "Bearer " + token,
+                        "Idempotency-Key": modalTransferIdempotencyKey
                     },
                     body: JSON.stringify({ toIban, amount })
                 })
@@ -148,19 +176,28 @@
                         }
                         const resData = await response.json();
                         if (!response.ok) {
+                            if (response.status === 400 || response.status === 404) {
+                                modalTransferIdempotencyKey = null;
+                            }
                             const details = resData.fieldErrors
                                     ? "\n" + Object.values(resData.fieldErrors).join("\n")
                                     : "";
                             showError((resData.errorMessage || "Transfer failed!") + details, { title: "Transfer Failed" });
                             return;
                         }
+                        modalTransferIdempotencyKey = null;
                         bootstrap.Modal.getInstance(
                             document.getElementById("transferModal")
                         ).hide();
                         flashToast(resData.successMessage || "Transfer completed successfully!", "success", "Transfer Completed");
                         location.reload();
                     })
-                    .catch(err => showError("Transfer failed: " + err.message, { title: "Connection Error" }));
+                    .catch(err => showError("Transfer failed: " + err.message, { title: "Connection Error" }))
+                    .finally(() => {
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                        }
+                    });
             }
 
             function includeNavbar() {

@@ -24,13 +24,40 @@
                         </div>
                         <div class="card-body p-4">
                             <form onsubmit="transferProcess(event)">
-                                <div class="row" id="fromAccount"></div>
                                 <div class="mb-4">
-                                    <label class="form-label fw-semibold">Recipient IBAN / Account Number</label>
-                                    <div class="input-group input-group-lg">
-                                        <input type="text" class="form-control border-2" placeholder="32 BANK 0000..." name="toIban" required>
+                                    <label class="form-label fw-semibold d-block">Transfer Type</label>
+                                    <div class="btn-group w-100" role="group" aria-label="Transfer type">
+                                        <input type="radio" class="btn-check" name="transferMode" id="modeExternal" value="EXTERNAL" checked onchange="toggleTransferMode()">
+                                        <label class="btn btn-outline-primary py-2 fw-semibold" for="modeExternal">
+                                            <i class="bi bi-person-up me-2"></i>To Another Person
+                                        </label>
+
+                                        <input type="radio" class="btn-check" name="transferMode" id="modeInternal" value="INTERNAL" onchange="toggleTransferMode()">
+                                        <label class="btn btn-outline-primary py-2 fw-semibold" for="modeInternal">
+                                            <i class="bi bi-arrow-left-right me-2"></i>Between My Accounts
+                                        </label>
                                     </div>
                                 </div>
+
+                                <div class="row" id="fromAccount"></div>
+
+                                <div class="mb-4" id="externalRecipientSection">
+                                    <label class="form-label fw-semibold">Recipient IBAN / Account Number</label>
+                                    <div class="input-group input-group-lg">
+                                        <input type="text" class="form-control border-2" placeholder="AZ32MNBNK..." name="toIban" id="externalToIban" required>
+                                    </div>
+                                </div>
+
+                                <div class="mb-4 d-none" id="internalRecipientSection">
+                                    <label class="form-label fw-semibold" for="toAccountSelect">To Account</label>
+                                    <select class="form-select form-select-lg border-2" id="toAccountSelect"></select>
+                                    <div id="internalAccountWarning" class="alert alert-warning mt-2 mb-0 py-2 small d-none">
+                                        <i class="bi bi-info-circle me-1"></i>
+                                        You need at least 2 accounts for an internal transfer.
+                                        <a href="open-new-account.html" class="alert-link ms-1">Open New Account</a>
+                                    </div>
+                                </div>
+
                                 <div class="mb-4">
                                     <label class="form-label fw-semibold">Description (Optional)</label>
                                     <textarea class="form-control border-2" rows="2" placeholder="e.g. Rent payment, Dinner" name="description"></textarea>
@@ -64,11 +91,94 @@
             </div>
         </div>  
         <script>
+            let transferIdempotencyKey = null;
+            let userAccounts = [];
+
+            function getSelectedTransferMode() {
+                const checked = document.querySelector('input[name="transferMode"]:checked');
+                return checked ? checked.value : "EXTERNAL";
+            }
+
+            function toggleTransferMode() {
+                transferIdempotencyKey = null;
+                const mode = getSelectedTransferMode();
+                const externalSection = document.getElementById("externalRecipientSection");
+                const internalSection = document.getElementById("internalRecipientSection");
+                const externalInput = document.getElementById("externalToIban");
+                const internalSelect = document.getElementById("toAccountSelect");
+
+                if (mode === "INTERNAL") {
+                    externalSection.classList.add("d-none");
+                    internalSection.classList.remove("d-none");
+                    externalInput.required = false;
+                    internalSelect.required = true;
+                    populateToAccountOptions();
+                } else {
+                    internalSection.classList.add("d-none");
+                    externalSection.classList.remove("d-none");
+                    internalSelect.required = false;
+                    externalInput.required = true;
+                }
+            }
+
+            function populateToAccountOptions() {
+                const toSelect = document.getElementById("toAccountSelect");
+                const warningEl = document.getElementById("internalAccountWarning");
+                const fromSelect = document.getElementById("accountSelect");
+                if (!toSelect) {
+                    return;
+                }
+
+                const selectedFromId = fromSelect ? fromSelect.value : "";
+                const previousToId = toSelect.value;
+                const eligibleAccounts = userAccounts.filter(acc => acc.id !== selectedFromId);
+
+                toSelect.replaceChildren();
+
+                const defaultOpt = document.createElement("option");
+                defaultOpt.value = "";
+                defaultOpt.selected = true;
+                defaultOpt.disabled = true;
+                defaultOpt.textContent = eligibleAccounts.length > 0
+                        ? "Select destination account"
+                        : "No other account available";
+                toSelect.appendChild(defaultOpt);
+
+                eligibleAccounts.forEach(acc => {
+                    const opt = document.createElement("option");
+                    opt.value = acc.id;
+                    opt.textContent = `${acc.accountType} - ${acc.balance} ₼ (${acc.id})`;
+                    if (acc.id === previousToId) {
+                        opt.selected = true;
+                        defaultOpt.selected = false;
+                    }
+                    toSelect.appendChild(opt);
+                });
+
+                const notEnoughAccounts = userAccounts.length < 2;
+                toSelect.disabled = notEnoughAccounts || eligibleAccounts.length === 0;
+                if (warningEl) {
+                    warningEl.classList.toggle("d-none", !notEnoughAccounts);
+                }
+            }
+
+            function generateIdempotencyKey() {
+                if (window.crypto && typeof window.crypto.randomUUID === "function") {
+                    return window.crypto.randomUUID();
+                }
+                return "mb-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+            }
+
             document.addEventListener("DOMContentLoaded", function () {
                 const token = localStorage.getItem("MBtoken");
                 if (!token) {
                     window.location.href = "index.html";
                     return;
+                }
+                const form = document.querySelector('form[onsubmit="transferProcess(event)"]');
+                if (form) {
+                    form.addEventListener("input", () => { transferIdempotencyKey = null; });
+                    form.addEventListener("change", () => { transferIdempotencyKey = null; });
                 }
                 includeNavbar();
                 getAccounts();
@@ -136,12 +246,34 @@
 
             function transferProcess(event) {
                 event.preventDefault();
+                const form = event.target;
+                const submitBtn = form.querySelector('button[type="submit"]');
+                if (submitBtn && submitBtn.disabled) {
+                    return;
+                }
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                }
+
                 const token = localStorage.getItem("MBtoken");
                 const apiUrl = "http://localhost:8080/minibankrest/transfer-process";
                 const fromAccountId = document.querySelector(`select[name="fromAccountId"]`).value;
                 const amount = document.querySelector(`input[name="amount"]`).value;
-                const toIban = document.querySelector(`input[name="toIban"]`).value;
+                const mode = getSelectedTransferMode();
+                const toIban = mode === "INTERNAL"
+                        ? document.getElementById("toAccountSelect").value
+                        : document.getElementById("externalToIban").value.trim();
                 const description = document.querySelector(`textarea[name="description"]`).value;
+                if (!toIban) {
+                    showWarning("Please select or enter a recipient account.", { title: "Recipient Required" });
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                    }
+                    return;
+                }
+                if (!transferIdempotencyKey) {
+                    transferIdempotencyKey = generateIdempotencyKey();
+                }
                 const transferData = {
                     fromAccountId: fromAccountId,
                     amount: parseFloat(amount),
@@ -152,7 +284,9 @@
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
-                        "Authorization": "Bearer " + token},
+                        "Authorization": "Bearer " + token,
+                        "Idempotency-Key": transferIdempotencyKey
+                    },
                     body: JSON.stringify(transferData)
                 })
                         .then(async response =>
@@ -164,9 +298,13 @@
                             }
                             const resData = await response.json();
                             if (response.ok) {
+                                transferIdempotencyKey = null;
                                 flashToast(resData.successMessage || "Transfer successfully completed!", "success", "Transfer Completed");
                                 window.location.href = "accounts.html";
                             } else {
+                                if (response.status === 400 || response.status === 404) {
+                                    transferIdempotencyKey = null;
+                                }
                                 const details = resData.fieldErrors
                                         ? "\n" + Object.values(resData.fieldErrors).join("\n")
                                         : "";
@@ -175,6 +313,10 @@
                         }).catch(err => {
                             console.error("Transfer error:", err);
                             showError("Unable to connect to the server. Please try again.", { title: "Connection Error" });
+                        }).finally(() => {
+                            if (submitBtn) {
+                                submitBtn.disabled = false;
+                            }
                         });
             }
 
@@ -202,6 +344,7 @@
                                 return;
                             }
                             const accounts = data.obj.accounts || [];
+                            userAccounts = accounts;
                             const container = document.getElementById("fromAccount");
                             container.replaceChildren();
 
@@ -215,6 +358,7 @@
                             selectEl.name = "fromAccountId";
                             selectEl.id = "accountSelect";
                             selectEl.required = true;
+                            selectEl.addEventListener("change", populateToAccountOptions);
 
                             const defaultOpt = document.createElement("option");
                             defaultOpt.value = "";
@@ -252,6 +396,7 @@
                             amountCol.append(amountLabel, inputGroup);
 
                             container.append(accountCol, amountCol);
+                            populateToAccountOptions();
                         })
                         .catch(err => console.log("Error: " + err));
             }
