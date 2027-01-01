@@ -1,17 +1,18 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
     <head>
         <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Open New Account</title>
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
         <link rel="icon" type="image/x-icon" href="favicon.ico">
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
         <script src="assets/js/toast.js"></script>
     </head>
     <body class="bg-light">
         <div id="navbar-placeholder"></div>
 
-        <div class="container mt-5">
+        <div class="container mt-5 mb-5">
             <div class="row justify-content-center">
                 <div class="col-md-6">
                     <a href="accounts.html" class="btn btn-link text-decoration-none text-muted mb-3">
@@ -19,62 +20,66 @@
                     </a>
 
                     <div class="card border-0 shadow-lg rounded-4">
-                        <div class="card-header card-header-gradient p-4 rounded-top-4">
+                        <div class="card-header bg-primary text-white p-4 rounded-top-4">
                             <div class="d-flex align-items-center">
                                 <div class="rounded-circle bg-white bg-opacity-25 p-3 me-3">
                                     <i class="bi bi-wallet2 fs-3 text-white"></i>
                                 </div>
                                 <div>
                                     <h3 class="fw-bold mb-0">Open New Account</h3>
-                                    <p class="mb-0 small text-white-50">Choose your currency and start banking.</p>
+                                    <p class="mb-0 small text-white-50">Choose your account type and start banking.</p>
                                 </div>
                             </div>
                         </div>
 
                         <div class="card-body p-4">
-                            <form  onsubmit="createAccount(event)" >
-                                <div class="mb-4 g-2 text-center">
-                                    <label class="form-label fw-bold text-secondary">Account Currency</label>
+                            <form onsubmit="createAccount(event)">
+                                <div class="mb-4 text-center">
+                                    <label class="form-label fw-bold text-secondary">Account Type</label>
                                     <div class="row g-2 justify-content-center">
+                                        <div class="col-5">
+                                            <input type="radio" class="btn-check" name="account" id="CHECKING" value="CHECKING" required>
+                                            <label class="btn btn-outline-success w-100 py-3" for="CHECKING">
+                                                <span class="d-block fw-bold">Checking</span>
+                                                <small>24/7 · No Limits</small>
+                                            </label>
+                                        </div>
 
-                                        <div class="row g-2 justify-content-center">
-                                            <div class="col-4">
-                                                <input type="radio" class="btn-check" name="account" id="CHECKING" value="CHECKING" required>
-                                                <label class="btn btn-outline-success w-100 py-3" for="CHECKING">
-                                                    <span class="d-block fw-bold">Checking</span>
-                                                    <small>Standard</small>
-                                                </label>
-                                            </div>
-
-                                            <div class="col-4">
-                                                <input type="radio" class="btn-check" name="account" id="SAVINGS" value="SAVINGS">
-                                                <label class="btn btn-outline-primary w-100 py-3" for="SAVINGS">
-                                                    <span class="d-block fw-bold">Savings</span>
-                                                    <small>Growth</small>
-                                                </label>
-                                            </div>
+                                        <div class="col-5">
+                                            <input type="radio" class="btn-check" name="account" id="SAVINGS" value="SAVINGS">
+                                            <label class="btn btn-outline-primary w-100 py-3" for="SAVINGS">
+                                                <span class="d-block fw-bold">Savings</span>
+                                                <small>Protected Growth</small>
+                                            </label>
                                         </div>
                                     </div>
                                 </div>
 
                                 <div class="mb-4">
-                                    <label for="initialBalance" class="form-label fw-bold text-secondary">Initial Balance (Optional)</label>
+                                    <label for="initialBalance" class="form-label fw-bold text-secondary">Initial Deposit (Optional)</label>
                                     <div class="input-group">
-                                        <span class="input-group-text bg-light border-2"><i class="bi bi-cash"></i></span>
-                                        <input type="number" step="0.01" class="form-control border-2" id="initialBalance" name="balance" placeholder="0.00" min="0">
+                                        <span class="input-group-text bg-light border-2">₼</span>
+                                        <input type="number" step="0.01" class="form-control border-2" id="initialBalance" name="balance" placeholder="0.00" min="0" oninput="toggleSourceAccountSection()">
                                     </div>
                                     <div class="form-text mt-2">
-                                        Funds will be automatically allocated to your new account.
+                                        Leave empty or 0.00 to open with zero balance, or enter an amount to transfer from an existing account.
+                                    </div>
+                                </div>
+
+                                <div class="mb-4 d-none" id="sourceAccountGroup">
+                                    <label for="sourceAccountSelect" class="form-label fw-bold text-secondary">Fund From Account</label>
+                                    <select class="form-select border-2" id="sourceAccountSelect">
+                                        <option value="" selected disabled>Select source account</option>
+                                    </select>
+                                    <div class="form-text mt-1">
+                                        The initial deposit will be transferred from this account.
                                     </div>
                                 </div>
 
                                 <div class="d-grid gap-2">
-                                    <button type="submit" class="btn btn-warning btn-lg fw-bold rounded-pill shadow-sm py-3">
+                                    <button type="submit" id="createAccountBtn" class="btn btn-warning btn-lg fw-bold rounded-pill shadow-sm py-3">
                                         Confirm & Create Account
                                     </button>
-                                    <p class="text-center text-muted small mt-3">
-                                        By clicking confirm, you agree to our <a href="#" class="text-success text-decoration-none">Terms of Service</a>.
-                                    </p>
                                 </div>
                             </form>
                         </div>
@@ -84,6 +89,8 @@
         </div>
 
         <script>
+            let existingAccounts = [];
+
             document.addEventListener("DOMContentLoaded", function () {
                 const token = localStorage.getItem("MBtoken");
                 if (!token) {
@@ -91,14 +98,77 @@
                     return;
                 }
                 includeNavbar();
+                loadExistingAccounts();
             });
+
             function includeNavbar() {
-                fetch("navbar.html")
+                fetch("navbar.html", { cache: "no-store" })
                         .then(response => response.text())
                         .then(data => {
                             document.getElementById("navbar-placeholder").innerHTML = data;
                         }).catch(err => console.error("Navbar can't included!", err));
             }
+
+            function loadExistingAccounts() {
+                const token = localStorage.getItem("MBtoken");
+                fetch("http://localhost:8080/minibankrest/accounts", {
+                    method: "GET",
+                    headers: {
+                        "Authorization": "Bearer " + token,
+                        "Content-Type": "application/json"
+                    }
+                })
+                        .then(response => {
+                            if (response.status === 401 || response.status === 403) {
+                                localStorage.removeItem("MBtoken");
+                                window.location.href = "index.html";
+                                return;
+                            }
+                            return response.json();
+                        })
+                        .then(data => {
+                            if (!data || !data.obj || !Array.isArray(data.obj.accounts)) {
+                                return;
+                            }
+                            existingAccounts = data.obj.accounts;
+                            const selectEl = document.getElementById("sourceAccountSelect");
+                            selectEl.replaceChildren();
+
+                            const defaultOpt = document.createElement("option");
+                            defaultOpt.value = "";
+                            defaultOpt.selected = true;
+                            defaultOpt.disabled = true;
+                            defaultOpt.textContent = existingAccounts.length > 0
+                                    ? "Select source account"
+                                    : "No existing accounts available";
+                            selectEl.appendChild(defaultOpt);
+
+                            existingAccounts.forEach(acc => {
+                                const opt = document.createElement("option");
+                                opt.value = acc.id;
+                                opt.textContent = `${acc.accountType} - ${acc.balance} ₼ (${acc.id})`;
+                                selectEl.appendChild(opt);
+                            });
+                        })
+                        .catch(err => console.error("Failed to load accounts:", err));
+            }
+
+            function toggleSourceAccountSection() {
+                const initialBalanceInput = document.getElementById("initialBalance");
+                const sourceGroup = document.getElementById("sourceAccountGroup");
+                const sourceSelect = document.getElementById("sourceAccountSelect");
+                const amount = initialBalanceInput.value === "" ? 0 : Number(initialBalanceInput.value);
+
+                if (amount > 0) {
+                    sourceGroup.classList.remove("d-none");
+                    sourceSelect.required = true;
+                } else {
+                    sourceGroup.classList.add("d-none");
+                    sourceSelect.required = false;
+                    sourceSelect.value = "";
+                }
+            }
+
             function createAccount(event) {
                 event.preventDefault();
                 const apiUrl = "http://localhost:8080/minibankrest/create-new-account";
@@ -107,21 +177,35 @@
                     showWarning("Please select an account type!", { title: "Account Type Required" });
                     return;
                 }
+
                 const initialBalance = document.getElementById("initialBalance");
                 const balanceToSend = initialBalance.value === "" ? 0 : Number(initialBalance.value);
+                const sourceSelect = document.getElementById("sourceAccountSelect");
+                const sourceAccountId = balanceToSend > 0 ? sourceSelect.value : null;
+
+                if (balanceToSend > 0 && !sourceAccountId) {
+                    showWarning("Please select a source account to fund your initial deposit.", { title: "Source Account Required" });
+                    return;
+                }
+
+                const submitBtn = document.getElementById("createAccountBtn");
+                submitBtn.disabled = true;
+
                 const token = localStorage.getItem("MBtoken");
-                const transferData = {
+                const payload = {
                     accountType: selectedAccount,
-                    balance: balanceToSend
+                    balance: balanceToSend,
+                    sourceAccountId: sourceAccountId
                 };
+
                 fetch(apiUrl, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
                         "Authorization": "Bearer " + token
                     },
-                    body: JSON.stringify(transferData)}
-                )
+                    body: JSON.stringify(payload)
+                })
                         .then(async response => {
                             if (response.status === 401 || response.status === 403) {
                                 localStorage.removeItem("MBtoken");
@@ -138,12 +222,15 @@
                                         : "";
                                 showError((resData.errorMessage || "Error creating account!") + details, { title: "Creation Failed" });
                             }
-                        }).catch(err => {
+                        })
+                        .catch(err => {
                             console.error("Account creation error:", err);
                             showError("Unable to connect to the server. Please try again.", { title: "Connection Error" });
+                        })
+                        .finally(() => {
+                            submitBtn.disabled = false;
                         });
             }
-
         </script>
     </body>
 </html>

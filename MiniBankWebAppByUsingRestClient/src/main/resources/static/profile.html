@@ -79,22 +79,22 @@
         <!-- Sağ — Şifrə dəyişmə -->
         <div class="col-md-8 d-flex flex-column gap-4">
 
-            <!-- Şifrə dəyişmə kartı -->
+            <!-- Password management card -->
             <div class="card border-0 shadow-sm">
                 <div class="card-header bg-white border-0 pt-4 px-4">
                     <h5 class="fw-bold mb-0">
-                        <i class="bi bi-lock me-2 text-primary"></i>Change Password
+                        <i class="bi bi-lock me-2 text-primary"></i><span id="passwordCardTitle">Change Password</span>
                     </h5>
-                    <p class="text-muted small mt-1 mb-0">
+                    <p class="text-muted small mt-1 mb-0" id="passwordCardSubtitle">
                         Use a strong password with letters and numbers.
                     </p>
                 </div>
                 <div class="card-body px-4 pb-4">
 
-                    <!-- Alert mesajları -->
+                    <!-- Alert messages -->
                     <div id="successAlert" class="alert alert-success d-none" role="alert">
                         <i class="bi bi-check-circle me-2"></i>
-                        Password changed successfully!
+                        <span id="successMessage">Password changed successfully!</span>
                     </div>
                     <div id="errorAlert" class="alert alert-danger d-none" role="alert">
                         <i class="bi bi-exclamation-circle me-2"></i>
@@ -102,8 +102,8 @@
                     </div>
 
                     <form onsubmit="changePassword(event)">
-                        <!-- Köhnə şifrə -->
-                        <div class="mb-3">
+                        <!-- Current password (hidden for OAuth2 users without a local password) -->
+                        <div class="mb-3" id="oldPasswordGroup">
                             <label class="form-label fw-semibold text-secondary small">
                                 Current Password
                             </label>
@@ -213,6 +213,8 @@
 </div>
 
 <script>
+    let hasLocalPassword = true;
+
     document.addEventListener("DOMContentLoaded", function () {
         const token = localStorage.getItem("MBtoken");
         if (!token) {
@@ -224,12 +226,42 @@
     });
 
     function includeNavbar() {
-        fetch("navbar.html")
+        fetch("navbar.html", { cache: "no-store" })
             .then(r => r.text())
             .then(data => {
                 document.getElementById("navbar-placeholder").innerHTML = data;
             })
             .catch(err => console.error("Navbar error:", err));
+    }
+
+    function setSubmitButtonLabel(btn, text) {
+        btn.replaceChildren();
+        const icon = document.createElement("i");
+        icon.className = "bi bi-check-lg me-1";
+        btn.append(icon, document.createTextNode(text));
+    }
+
+    function updatePasswordSectionMode(hasPassword) {
+        const titleEl = document.getElementById("passwordCardTitle");
+        const subtitleEl = document.getElementById("passwordCardSubtitle");
+        const oldGroup = document.getElementById("oldPasswordGroup");
+        const oldInput = document.getElementById("oldPassword");
+        const submitBtn = document.getElementById("submitBtn");
+
+        if (!hasPassword) {
+            titleEl.textContent = "Set Local Password";
+            subtitleEl.textContent = "You signed in with Google. Set a local password to also sign in with your email and password.";
+            oldGroup.classList.add("d-none");
+            oldInput.required = false;
+            oldInput.value = "";
+            setSubmitButtonLabel(submitBtn, "Set Password");
+        } else {
+            titleEl.textContent = "Change Password";
+            subtitleEl.textContent = "Use a strong password with letters and numbers.";
+            oldGroup.classList.remove("d-none");
+            oldInput.required = true;
+            setSubmitButtonLabel(submitBtn, "Update Password");
+        }
     }
 
     function fetchProfileData() {
@@ -255,14 +287,17 @@
                 }
                 const c = data.obj.customer;
 
-                document.getElementById("fullName").innerText       = c.name + " " + c.surname;
-                document.getElementById("usernameDisplay").innerText = "@" + c.username;
-                document.getElementById("nameDisplay").innerText     = c.name;
-                document.getElementById("surnameDisplay").innerText  = c.surname;
-                document.getElementById("ageDisplay").innerText      = c.age;
-                document.getElementById("azeidDisplay").innerText    = c.azeid;
-                document.getElementById("accountCountDisplay").innerText =
+                document.getElementById("fullName").textContent       = c.name + " " + c.surname;
+                document.getElementById("usernameDisplay").textContent = "@" + c.username;
+                document.getElementById("nameDisplay").textContent     = c.name;
+                document.getElementById("surnameDisplay").textContent  = c.surname;
+                document.getElementById("ageDisplay").textContent      = c.age;
+                document.getElementById("azeidDisplay").textContent    = c.azeid;
+                document.getElementById("accountCountDisplay").textContent =
                     (c.accounts ? c.accounts.length : 0) + " account(s)";
+
+                hasLocalPassword = c.hasLocalPassword !== false;
+                updatePasswordSectionMode(hasLocalPassword);
 
                 renderAccountsMini(c.accounts);
             })
@@ -330,14 +365,12 @@
         const newPassword     = document.getElementById("newPassword").value;
         const confirmPassword = document.getElementById("confirmPassword").value;
 
-        // Yeni şifrə təsdiqini yoxla
         if (newPassword !== confirmPassword) {
             showError("New passwords do not match!");
             return;
         }
 
-        // Köhnə ilə yenini müqayisə et
-        if (oldPassword === newPassword) {
+        if (hasLocalPassword && oldPassword === newPassword) {
             showError("New password must be different from the current password!");
             return;
         }
@@ -345,7 +378,14 @@
         const token = localStorage.getItem("MBtoken");
         const submitBtn = document.getElementById("submitBtn");
         submitBtn.disabled = true;
-        submitBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Updating...`;
+        submitBtn.replaceChildren();
+        const spinner = document.createElement("span");
+        spinner.className = "spinner-border spinner-border-sm me-1";
+        submitBtn.append(spinner, document.createTextNode(hasLocalPassword ? "Updating..." : "Saving..."));
+
+        const payload = hasLocalPassword
+            ? { oldPassword, newPassword }
+            : { newPassword };
 
         fetch("http://localhost:8080/minibankrest/change-password", {
             method: "POST",
@@ -353,13 +393,15 @@
                 "Authorization": "Bearer " + token,
                 "Content-Type": "application/json"
             },
-            body: JSON.stringify({ oldPassword, newPassword })
+            body: JSON.stringify(payload)
         })
             .then(async response => {
                 const data = await response.json();
                 if (response.ok && data.successMessage) {
-                    showSuccess();
+                    showSuccess(data.successMessage);
                     document.querySelector("form").reset();
+                    hasLocalPassword = true;
+                    updatePasswordSectionMode(true);
                 } else {
                     const details = data.fieldErrors
                         ? " " + Object.values(data.fieldErrors).join(" ")
@@ -373,7 +415,7 @@
             })
             .finally(() => {
                 submitBtn.disabled = false;
-                submitBtn.innerHTML = `<i class="bi bi-check-lg me-1"></i>Update Password`;
+                setSubmitButtonLabel(submitBtn, hasLocalPassword ? "Update Password" : "Set Password");
             });
     }
 
@@ -389,13 +431,14 @@
         }
     }
 
-    function showSuccess() {
+    function showSuccess(msg) {
+        document.getElementById("successMessage").textContent = msg || "Password changed successfully!";
         document.getElementById("successAlert").classList.remove("d-none");
         document.getElementById("errorAlert").classList.add("d-none");
     }
 
     function showError(msg) {
-        document.getElementById("errorMessage").innerText = msg;
+        document.getElementById("errorMessage").textContent = msg;
         document.getElementById("errorAlert").classList.remove("d-none");
         document.getElementById("successAlert").classList.add("d-none");
     }
